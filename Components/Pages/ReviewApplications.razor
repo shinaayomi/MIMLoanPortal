@@ -1,0 +1,126 @@
+@page "/reviewapplications"
+@using LoanApplicationPortal.Models
+@using LoanApplicationPortal.Services
+@inject ILoanService LoanService
+
+<div class="header text-center">
+  <h1><i class="fas fa-tasks me-2"></i>Loan Applications Review</h1>
+  <p class="lead">Review and manage loan applications</p>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <i class="fas fa-list me-2"></i>Applications List
+  </div>
+  <div class="card-body">
+    <div class="mb-3">
+      <input type="text" class="form-control" placeholder="Search applications..." @bind="searchTerm" />
+    </div>
+
+    @if (applications == null)
+    {
+      <div class="text-center p-4">
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-2">Loading applications...</p>
+      </div>
+    }
+    else if (!filteredApplications.Any())
+    {
+      <div class="text-center p-4">
+        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+        <p>No applications found</p>
+      </div>
+    }
+    else
+    {
+      <div class="table-responsive">
+        <table class="table table-striped">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Loan Amount</th>
+              <th>Submission Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var app in filteredApplications)
+            {
+              <tr>
+                <td>@app.Name</td>
+                <td>@app.Email</td>
+                <td>NGN @app.LoanAmount.ToString("N0")</td>
+                <td>@app.SubmissionDate.ToString("d")</td>
+                <td>
+                  <span class="status-badge @GetStatusClass(app.Status)">@app.Status</span>
+                </td>
+                <td>
+                  <button class="btn btn-sm btn-outline-primary" @onclick="@(() => ViewDetails(app.Id))">
+                    <i class="fas fa-eye me-1"></i>View
+                  </button>
+                  <button class="btn btn-sm btn-outline-success"
+                    @onclick="@(() => UpdateStatus(app.Id, ApplicationStatus.Approved))">
+                    <i class="fas fa-check me-1"></i>Approve
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger"
+                    @onclick="@(() => UpdateStatus(app.Id, ApplicationStatus.Declined))">
+                    <i class="fas fa-times me-1"></i>Decline
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
+
+@code {
+  private List<LoanApplication>? applications;
+  private string searchTerm = "";
+
+  private List<LoanApplication> filteredApplications =>
+  applications?.Where(a =>
+  a.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+  a.Email.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+  ).ToList() ?? new List<LoanApplication>();
+
+  protected override async Task OnInitializedAsync()
+  {
+    applications = await LoanService.GetApplicationsAsync();
+  }
+
+  private string GetStatusClass(ApplicationStatus status)
+  {
+    return status switch
+    {
+      ApplicationStatus.InProgress => "status-inprogress",
+      ApplicationStatus.Approved => "status-approved",
+      ApplicationStatus.Declined => "status-declined",
+      _ => ""
+    };
+  }
+
+  private async Task UpdateStatus(int applicationId, ApplicationStatus status)
+  {
+    var application = await LoanService.GetApplicationAsync(applicationId);
+    if (application != null)
+    {
+      application.Status = status;
+      await LoanService.UpdateApplicationAsync(application);
+      applications = await LoanService.GetApplicationsAsync();
+      StateHasChanged();
+    }
+  }
+
+  private void ViewDetails(int applicationId)
+  {
+    // Navigate to details page or show modal
+    // Implementation would depend on requirements
+  }
+}

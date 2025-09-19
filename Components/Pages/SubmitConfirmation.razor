@@ -1,0 +1,115 @@
+@page "/submitconfirmation/{applicationId:int}"
+@using LoanApplicationPortal.Models
+@using LoanApplicationPortal.Services
+@inject ILoanService LoanService
+
+@if (application == null)
+{
+  <div class="text-center p-4">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+    <p class="mt-2">Loading application details...</p>
+  </div>
+}
+else
+{
+  <div class="header text-center">
+    <h1><i class="fas fa-check-circle me-2 text-success"></i>Application Submitted Successfully!</h1>
+    <p class="lead">Your application will now be evaluated by our team.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <i class="fas fa-info-circle me-2"></i>Application Details
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-6">
+          <p><strong>Name:</strong> @application.Name</p>
+          <p><strong>Email:</strong> @application.Email</p>
+          <p><strong>Date of Birth:</strong> @application.DateOfBirth.ToShortDateString()</p>
+        </div>
+        <div class="col-md-6">
+          <p><strong>Home Owner:</strong> @(application.IsHomeOwner ? "Yes" : "No")</p>
+          <p><strong>Loan Amount:</strong> NGN @application.LoanAmount.ToString("N0")</p>
+          <p><strong>Application Date:</strong> @application.SubmissionDate.ToString("f")</p>
+        </div>
+      </div>
+      <div class="mb-3">
+        <strong>Address:</strong>
+        <p class="p-2 bg-light rounded">@application.Address</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mt-4">
+    <div class="card-header">
+      <i class="fas fa-calendar-alt me-2"></i>Repayment Details
+    </div>
+    <div class="card-body">
+      <div class="loan-details">
+        <p class="mb-1">Loan Amount: NGN @application.LoanAmount.ToString("N0")</p>
+        <p class="mb-1">Monthly Interest Rate: 15%</p>
+        <p class="mb-1">Loan Term: 18 months</p>
+        <p class="mb-1">Monthly Repayment: NGN @monthlyRepayment.ToString("N2")</p>
+        <p class="mb-0 fw-bold">Total Amount Payable: NGN @totalPayable.ToString("N2")</p>
+      </div>
+
+      <h5 class="mt-4">Repayment Schedule</h5>
+      <div class="table-responsive">
+        <table class="table table-striped">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (int i = 1; i <= 18; i++)
+            {
+              <tr>
+                <td>Month @i</td>
+                <td>NGN @monthlyRepayment.ToString("N2")</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="text-center mt-4">
+    <a href="/" class="btn btn-primary">
+      <i class="fas fa-home me-2"></i>Return to Home
+    </a>
+  </div>
+}
+
+@code {
+  [Parameter]
+  public int ApplicationId { get; set; }
+
+  private LoanApplication? application;
+  private decimal monthlyRepayment;
+  private decimal totalPayable;
+
+  protected override async Task OnInitializedAsync()
+  {
+    application = await LoanService.GetApplicationAsync(ApplicationId);
+
+    if (application != null)
+    {
+      monthlyRepayment = CalculateMonthlyRepayment(application.LoanAmount);
+      totalPayable = monthlyRepayment * 18;
+    }
+  }
+
+  private decimal CalculateMonthlyRepayment(decimal principal)
+  {
+    decimal monthlyInterestRate = 0.15m;
+    int termMonths = 18;
+
+    return principal * monthlyInterestRate / (1 - (decimal)Math.Pow(1 + (double)monthlyInterestRate, -termMonths));
+  }
+}

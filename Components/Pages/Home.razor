@@ -1,0 +1,133 @@
+﻿@page "/"
+@using LoanApplicationPortal.Models
+@using LoanApplicationPortal.Services
+@using LoanApplicationPortal.Validation
+@inject ILoanService LoanService
+@inject NavigationManager NavigationManager
+
+<div class="header text-center">
+  <h1><i class="fas fa-hand-holding-usd me-2"></i>MIM Loan Application Portal</h1>
+  <p class="lead">Apply for a personal loan up to NGN50,000 with competitive rates</p>
+</div>
+
+<div class="success-alert" style="@((showSuccessAlert) ? "display: block;" : "display: none;")">
+  <i class="fas fa-check-circle me-2"></i> Your application has been submitted successfully! It will now be evaluated.
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <i class="fas fa-user-circle me-2"></i>Personal Information
+  </div>
+  <div class="card-body">
+    <EditForm Model="@application" OnValidSubmit="@HandleValidSubmit">
+      <DataAnnotationsValidator />
+      <ValidationSummary />
+
+      <div class="row mb-3">
+        <div class="col-md-6">
+          <label for="name" class="form-label">Full Name</label>
+          <InputText id="name" @bind-Value="application.Name" class="form-control" />
+          <ValidationMessage For="@(() => application.Name)" />
+        </div>
+        <div class="col-md-6">
+          <label for="dob" class="form-label">Date of Birth</label>
+          <InputDate id="dob" @bind-Value="application.DateOfBirth" class="form-control" />
+          <ValidationMessage For="@(() => application.DateOfBirth)" />
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="email" class="form-label">Email Address</label>
+        <InputText id="email" @bind-Value="application.Email" class="form-control" />
+        <ValidationMessage For="@(() => application.Email)" />
+      </div>
+
+      <div class="mb-3">
+        <label for="address" class="form-label">Address</label>
+        <InputTextArea id="address" @bind-Value="application.Address" class="form-control" rows="3" />
+        <ValidationMessage For="@(() => application.Address)" />
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Are you a home owner?</label>
+        <div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="homeOwner" id="homeOwnerYes" value="true"
+              @onchange="@((e) => isHomeOwner = bool.Parse((string)e.Value))" checked="@(isHomeOwner == true)" />
+            <label class="form-check-label" for="homeOwnerYes">Yes</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="homeOwner" id="homeOwnerNo" value="false"
+              @onchange="@((e) => isHomeOwner = bool.Parse((string)e.Value))" checked="@(isHomeOwner == false)" />
+            <label class="form-check-label" for="homeOwnerNo">No</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label for="loanAmount" class="form-label">Loan Amount (NGN)</label>
+        <input type="range" class="form-range" @bind="loanAmountSlider" min="20000" max="50000" step="1000" />
+        <div class="d-flex justify-content-between">
+          <span>NGN20,000</span>
+          <span>NGN@(loanAmountSlider.ToString("N0"))</span>
+          <span>NGN50,000</span>
+        </div>
+      </div>
+
+      <div class="loan-details">
+        <h5><i class="fas fa-calendar-alt me-2"></i>Repayment Details</h5>
+        <p class="mb-1">Loan Amount: NGN@(loanAmountSlider.ToString("N0"))</p>
+        <p class="mb-1">Monthly Interest Rate: 15%</p>
+        <p class="mb-1">Loan Term: 18 months</p>
+        <p class="mb-1">Monthly Repayment: NGN@(monthlyRepayment.ToString("N2"))</p>
+        <p class="mb-0 fw-bold">Total Amount Payable: NGN@(totalPayable.ToString("N2"))</p>
+      </div>
+
+      <div class="d-grid gap-2 mt-4">
+        <button type="submit" class="btn btn-primary btn-lg">
+          <i class="fas fa-paper-plane me-2"></i>Submit Application
+        </button>
+      </div>
+    </EditForm>
+  </div>
+</div>
+
+@code {
+  private LoanApplication application = new LoanApplication();
+  private bool isHomeOwner = false;
+  private decimal loanAmountSlider = 35000;
+  private bool showSuccessAlert = false;
+
+  private decimal monthlyRepayment => CalculateMonthlyRepayment(loanAmountSlider);
+  private decimal totalPayable => monthlyRepayment * 18;
+
+  protected override void OnInitialized()
+  {
+    application.DateOfBirth = DateTime.Now.AddYears(-25);
+  }
+
+  private decimal CalculateMonthlyRepayment(decimal principal)
+  {
+    decimal monthlyInterestRate = 0.15m;
+    int termMonths = 18;
+
+    return principal * monthlyInterestRate / (1 - (decimal)Math.Pow(1 + (double)monthlyInterestRate, -termMonths));
+  }
+
+  private async void HandleValidSubmit()
+  {
+    application.IsHomeOwner = isHomeOwner;
+    application.LoanAmount = loanAmountSlider;
+
+    await LoanService.AddApplicationAsync(application);
+    showSuccessAlert = true;
+
+    // Reset form
+    application = new LoanApplication();
+    application.DateOfBirth = DateTime.Now.AddYears(-25);
+    isHomeOwner = false;
+    loanAmountSlider = 35000;
+
+    StateHasChanged();
+  }
+}
